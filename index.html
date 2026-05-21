@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GlowAgenda - Gestão, Caixa & Lembretes</title>
+    <!-- Tailwind CSS para estilização moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        glow: {
+                            50: '#fbf7fd',
+                            100: '#f4ebfa',
+                            200: '#ebdaf6',
+                            500: '#a855f7',
+                            600: '#9333ea',
+                            700: '#7e22ce'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Alpine.js para controle reativo de estados -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        input:focus, select:focus, textarea:focus { outline: none; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen pb-24 md:pb-8 md:pt-6" x-data="glowApp()" x-init="initApp()">
+
+    <!-- NAVEGAÇÃO ESTILO APP MOBILE -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-100 z-40 flex justify-around p-2 shadow-[0_-4px_12px_rgba(0,0,0,0.03)] md:top-0 md:bottom-auto md:border-b md:border-t-0 md:shadow-[0_4px_12px_rgba(0,0,0,0.02)]">
+        <div class="w-full max-w-2xl mx-auto flex justify-around px-2">
+            <button @click="mudarAba('agenda')" :class="aba === 'agenda' ? 'text-glow-600 font-bold scale-105' : 'text-slate-400 font-medium hover:text-slate-600'" class="flex flex-col items-center py-1 px-3 text-[11px] gap-1 transition-all duration-200">
+                <i data-lucide="calendar" class="w-5 h-5"></i> <span>Agenda & Caixa</span>
+            </button>
+            <button @click="mudarAba('servicos')" :class="aba === 'servicos' ? 'text-glow-600 font-bold scale-105' : 'text-slate-400 font-medium hover:text-slate-600'" class="flex flex-col items-center py-1 px-3 text-[11px] gap-1 transition-all duration-200">
+                <i data-lucide="scissors" class="w-5 h-5"></i> <span>Serviços</span>
+            </button>
+            <button @click="mudarAba('clientes')" :class="aba === 'clientes' ? 'text-glow-600 font-bold scale-105' : 'text-slate-400 font-medium hover:text-slate-600'" class="flex flex-col items-center py-1 px-3 text-[11px] gap-1 transition-all duration-200">
+                <i data-lucide="users" class="w-5 h-5"></i> <span>Clientes</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- CONTAINER PRINCIPAL -->
+    <main class="p-4 max-w-xl mx-auto w-full transition-all duration-300 md:mt-14">
+
+        <!-- ================= ABA 1: AGENDA DIÁRIA & CAIXA ================= -->
+        <div x-show="aba === 'agenda'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-cloak>
+            
+            <!-- Título e Data -->
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">GlowAgenda</h1>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Seu salão organizado e lucrativo</p>
+                </div>
+                <div class="bg-glow-100 border border-glow-200 text-glow-700 text-xs font-black px-3.5 py-2 rounded-xl shadow-sm" x-text="formatarDataBR(dataSelecionada)"></div>
+            </div>
+
+            <!-- CARD DE RESUMO FINANCEIRO (CAIXA DO DIA) -->
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-4 rounded-2xl shadow-xl shadow-slate-200/80 mb-4 border border-slate-800">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="wallet" class="w-3.5 h-3.5 text-glow-500"></i> Faturamento do Dia
+                    </span>
+                    <button @click="abrirAjusteCaixaModal()" class="text-[11px] font-bold bg-white/10 hover:bg-white/20 text-glow-200 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Ajustar Caixa
+                    </button>
+                </div>
+                
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-black tracking-tight" x-text="'R$ ' + calcularCaixaTotal().toFixed(2)"></span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/10 text-xs text-slate-300">
+                    <div>
+                        <span class="block opacity-60 font-medium">Serviços Concluídos:</span>
+                        <span class="font-bold text-emerald-400 text-sm" x-text="'R$ ' + calcularFaturamentoServicos().toFixed(2)"></span>
+                    </div>
+                    <div class="border-l border-white/10 pl-3">
+                        <span class="block opacity-60 font-medium">Ajustes Manuais:</span>
+                        <span class="font-bold text-sm" :class="calcularAjustesManuais() >= 0 ? 'text-blue-400' : 'text-rose-400'" x-text="(calcularAjustesManuais() >= 0 ? '+ R$ ' : '- R$ ') + Math.abs(calcularAjustesManuais()).toFixed(2)"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PARTE DO CALENDÁRIO COM AVISO DE FERIADO -->
+            <div x-show="verificarFeriado(dataSelecionada)" class="bg-amber-50 border border-amber-200 text-amber-800 px-3.5 py-2.5 rounded-xl text-xs font-semibold mb-4 flex items-center gap-2" x-transition>
+                <i data-lucide="party-popper" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                <span>Atenção: Hoje é <strong x-text="verificarFeriado(dataSelecionada)"></strong> (Feriado Nacional).</span>
+            </div>
+
+            <!-- CALENDÁRIO SEMANAL -->
+            <div class="bg-white p-2.5 rounded-2xl border border-slate-100 shadow-sm mb-4">
+                <div class="flex justify-between items-center mb-2 px-1">
+                    <span class="text-xs font-black text-slate-800 tracking-wide uppercase" x-text="obterMesAnoCorrente()"></span>
+                    <div class="flex gap-1">
+                        <button @click="mudarSemana(-1)" class="p-1 hover:bg-slate-50 border border-slate-100 rounded-lg text-slate-600 transition-colors"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                        <button @click="mudarSemana(1)" class="p-1 hover:bg-slate-50 border border-slate-100 rounded-lg text-slate-600 transition-colors"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-7 gap-1 text-center">
+                    <template x-for="dia in diasCalendario" :key="dia.dataStr">
+                        <button @click="dataSelecionada = dia.dataStr" 
+                                :class="dataSelecionada === dia.dataStr ? 'bg-glow-600 text-white shadow-md shadow-glow-200 scale-105 font-bold' : 'hover:bg-slate-50 text-slate-700'"
+                                class="p-1.5 rounded-xl flex flex-col items-center transition-all relative">
+                            <span class="text-[9px] uppercase font-bold opacity-60" x-text="dia.diaSemana"></span>
+                            <span class="text-sm font-black mt-0.5" x-text="dia.numero"></span>
+                            <span x-show="verificarFeriado(dia.dataStr)" class="absolute bottom-1 w-1 h-1 bg-amber-500 rounded-full"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- GRADE HORÁRIA COM AGENDAMENTOS E DISPARO DE WHATSAPP -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-100 max-h-[60vh] overflow-y-auto custom-scroll">
+                <template x-for="slot in horáriosDisponiveis" :key="slot">
+                    <div class="flex min-h-[76px] transition-all">
+                        
+                        <!-- Horário Lateral -->
+                        <div class="w-16 bg-slate-50/60 flex items-center justify-center border-r border-slate-100 p-1 text-center">
+                            <span class="font-black text-slate-600 text-xs" x-text="slot"></span>
+                        </div>
+
+                        <!-- Card de Conteúdo -->
+                        <div class="flex-1 p-2 flex items-center w-full overflow-hidden">
+                            
+                            <!-- SE HORÁRIO OCUPADO -->
+                            <template x-if="obterAgendamentoNoSlot(slot)">
+                                <div class="w-full border rounded-xl p-2.5 flex items-center justify-between gap-2 border-l-4 transition-all"
+                                     :class="{
+                                         'border-l-blue-500 bg-blue-50/30 border-blue-100': obterAgendamentoNoSlot(slot).status === 'Agendado',
+                                         'border-l-amber-500 bg-amber-50/30 border-amber-100': obterAgendamentoNoSlot(slot).status === 'Chegou',
+                                         'border-l-emerald-500 bg-emerald-50/20 border-emerald-100': obterAgendamentoNoSlot(slot).status === 'Finalizado'
+                                     }">
+                                    
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <h4 class="font-black text-slate-800 text-xs truncate" x-text="obterNomeCliente(obterAgendamentoNoSlot(slot).clienteId)"></h4>
+                                            <span class="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                                                  :class="{
+                                                      'bg-blue-100 text-blue-800': obterAgendamentoNoSlot(slot).status === 'Agendado',
+                                                      'bg-amber-100 text-amber-800': obterAgendamentoNoSlot(slot).status === 'Chegou',
+                                                      'bg-emerald-100 text-emerald-800': obterAgendamentoNoSlot(slot).status === 'Finalizado'
+                                                  }" x-text="obterAgendamentoNoSlot(slot).status === 'Chegou' ? 'No Lavatório' : obterAgendamentoNoSlot(slot).status"></span>
+                                        </div>
+                                        <p class="text-[11px] text-glow-600 font-bold mt-0.5 truncate" x-text="obterNomeServico(obterAgendamentoNoSlot(slot).servicoId)"></p>
+                                    </div>
+
+                                    <!-- Ações do Agendamento + Botão de Lembrete de WhatsApp -->
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        
+                                        <!-- Botão do WhatsApp (Disponível apenas para status 'Agendado') -->
+                                        <template x-if="obterAgendamentoNoSlot(slot).status === 'Agendado'">
+                                            <button @click="enviarLembreteZap(obterAgendamentoNoSlot(slot))" class="bg-emerald-500 hover:bg-emerald-600 text-white p-2 rounded-xl transition-all shadow-sm" title="Enviar Lembrete">
+                                                <i data-lucide="message-square-text" class="w-4 h-4"></i>
+                                            </button>
+                                        </template>
+
+                                        <template x-if="obterAgendamentoNoSlot(slot).status === 'Agendado'">
+                                            <button @click="mudarStatus(obterAgendamentoNoSlot(slot).id, 'Chegou')" class="bg-amber-500 text-white px-2 py-1.5 rounded-xl text-[10px] font-bold hover:bg-amber-600 transition-colors">Atender</button>
+                                        </template>
+                                        
+                                        <template x-if="obterAgendamentoNoSlot(slot).status === 'Chegou'">
+                                            <button @click="mudarStatus(obterAgendamentoNoSlot(slot).id, 'Finalizado')" class="bg-emerald-600 text-white px-2 py-1.5 rounded-xl text-[10px] font-bold hover:bg-emerald-700 transition-colors">Pagar</button>
+                                        </template>
+
+                                        <button @click="deletarAgendamento(obterAgendamentoNoSlot(slot).id)" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- SE HORÁRIO LIVRE -->
+                            <template x-if="!obterAgendamentoNoSlot(slot)">
+                                <button @click="abrirAgendamentoModal(slot)" class="w-full py-2 px-3 border border-dashed border-slate-200 text-left text-[11px] text-slate-400 font-semibold rounded-xl hover:border-glow-300 hover:bg-glow-50/30 transition-all flex items-center justify-between group">
+                                    <span>+ Reservar Horário</span>
+                                    <span class="text-[10px] font-bold text-slate-300 opacity-0 group-hover:opacity-100" x-text="slot"></span>
+                                </button>
+                            </template>
+
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- ================= ABA 2: SERVIÇOS ================= -->
+        <div x-show="aba === 'servicos'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-cloak>
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Serviços</h1>
+                    <p class="text-xs text-slate-500 font-medium" x-text="servicos.length + ' itens configurados'"></p>
+                </div>
+                <button @click="abrirServicoModal()" class="bg-glow-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-glow-700 flex items-center gap-1.5 shadow-sm transition-all">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Serviço
+                </button>
+            </div>
+
+            <div class="grid gap-2 max-h-[70vh] overflow-y-auto custom-scroll pr-1">
+                <template x-for="servico in servicos" :key="servico.id">
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center">
+                        <div>
+                            <h3 class="font-black text-slate-800 text-sm" x-text="servico.nome"></h3>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-400 font-bold mt-0.5">
+                                <span x-text="servico.tempo + ' min'"></span>
+                                <span>•</span>
+                                <span class="text-glow-600 font-black text-xs" x-text="'R$ ' + parseFloat(servico.preco).toFixed(2)"></span>
+                            </div>
+                        </div>
+                        <div class="flex gap-0.5">
+                            <button @click="abrirServicoModal(servico)" class="text-slate-400 p-1.5 hover:bg-slate-50 rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            <button @click="deletarServico(servico.id)" class="text-rose-500 p-1.5 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- ================= ABA 3: CLIENTES ================= -->
+        <div x-show="aba === 'clientes'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-cloak>
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Clientes</h1>
+                    <p class="text-xs text-slate-500 font-medium" x-text="clientes.length + ' contatos salvos'"></p>
+                </div>
+                <button @click="abrirClienteModal()" class="bg-glow-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-glow-700 flex items-center gap-1.5 shadow-sm transition-all">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Nova Cliente
+                </button>
+            </div>
+
+            <div class="grid gap-2 max-h-[70vh] overflow-y-auto custom-scroll pr-1">
+                <template x-for="cliente in clientes" :key="cliente.id">
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center">
+                        <div>
+                            <h3 class="font-black text-slate-800 text-sm" x-text="cliente.nome"></h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5 font-medium flex items-center gap-1">
+                                <i data-lucide="phone" class="w-3 h-3 text-slate-400"></i> <span x-text="cliente.whatsapp"></span>
+                            </p>
+                        </div>
+                        <div class="flex gap-0.5">
+                            <button @click="abrirClienteModal(cliente)" class="text-slate-400 p-1.5 hover:bg-slate-50 rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            <button @click="deletarCliente(cliente.id)" class="text-rose-500 p-1.5 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ================= MODAIS DE FORMULÁRIOS ================= -->
+    
+    <!-- MODAL: AJUSTE DE CAIXA -->
+    <div x-show="modalAjusteCaixa" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak x-transition>
+        <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-tight">Lançamento Manual de Caixa</h2>
+                <button @click="modalAjusteCaixa = false" class="text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form @submit.prevent="salvarAjusteCaixa()" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="formAjusteCaixa.tipo = 'entrada'" :class="formAjusteCaixa.tipo === 'entrada' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'" class="py-2 rounded-xl text-xs font-bold transition-all text-center">
+                        (+) Entrada / Venda
+                    </button>
+                    <button type="button" @click="formAjusteCaixa.tipo = 'saida'" :class="formAjusteCaixa.tipo === 'saida' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'" class="py-2 rounded-xl text-xs font-bold transition-all text-center">
+                        (-) Saída / Despesa
+                    </button>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Valor (R$)</label>
+                    <input type="number" step="0.01" x-model="formAjusteCaixa.valor" required placeholder="0.00" class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-sm font-semibold focus:border-glow-400">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Motivo / Descrição</label>
+                    <input type="text" x-model="formAjusteCaixa.descricao" required placeholder="Ex: Venda de Shampoo, Pagamento de água" class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-sm font-semibold focus:border-glow-400">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" @click="modalAjusteCaixa = false" class="flex-1 border border-slate-200 rounded-xl py-2.5 text-xs font-bold text-slate-500">Voltar</button>
+                    <button type="submit" class="flex-1 bg-slate-900 text-white rounded-xl py-2.5 text-xs font-bold">Confirmar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: AGENDAMENTO -->
+    <div x-show="modalAgendamento" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak x-transition>
+        <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-tight">Nova Reserva</h2>
+                <button @click="modalAgendamento = false" class="text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form @submit.prevent="salvarAgendamento()" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Cliente</label>
+                    <select x-model="formAgendamento.clienteId" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold text-slate-700 focus:border-glow-400">
+                        <option value="">Escolha uma cliente...</option>
+                        <template x-for="c in clientes" :key="c.id">
+                            <option :value="c.id" x-text="c.nome"></option>
+                        </template>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Serviço</label>
+                    <select x-model="formAgendamento.servicoId" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold text-slate-700 focus:border-glow-400">
+                        <option value="">Escolha o procedimento...</option>
+                        <template x-for="s in servicos" :key="s.id">
+                            <option :value="s.id" x-text="s.nome + ' (R$ ' + parseFloat(s.preco).toFixed(2) + ')'"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Data</label>
+                        <input type="date" x-model="formAgendamento.data" readonly class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-100 text-xs font-bold text-slate-500 cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horário</label>
+                        <input type="time" x-model="formAgendamento.hora" readonly class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-100 text-xs font-bold text-slate-500 cursor-not-allowed">
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" @click="modalAgendamento = false" class="flex-1 border border-slate-200 rounded-xl py-2.5 text-xs font-bold text-slate-500">Voltar</button>
+                    <button type="submit" class="flex-1 bg-glow-600 text-white rounded-xl py-2.5 text-xs font-bold hover:bg-glow-700">Confirmar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: SERVIÇO -->
+    <div x-show="modalServico" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak x-transition>
+        <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-tight" x-text="formServico.id ? 'Editar Serviço' : 'Novo Serviço'"></h2>
+                <button @click="modalServico = false" class="text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form @submit.prevent="salvarServico()" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nome do Procedimento</label>
+                    <input type="text" x-model="formServico.nome" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold focus:border-glow-400">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Preço (R$)</label>
+                        <input type="number" step="0.01" x-model="formServico.preco" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold focus:border-glow-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Duração (min)</label>
+                        <input type="number" x-model="formServico.tempo" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold focus:border-glow-400">
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" @click="modalServico = false" class="flex-1 border border-slate-200 rounded-xl py-2.5 text-xs font-bold text-slate-500">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-glow-600 text-white rounded-xl py-2.5 text-xs font-bold">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CLIENTE -->
+    <div x-show="modalCliente" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak x-transition>
+        <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-tight" x-text="formCliente.id ? 'Editar Ficha' : 'Novo Cadastro'"></h2>
+                <button @click="modalCliente = false" class="text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form @submit.prevent="salvarCliente()" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nome Completo</label>
+                    <input type="text" x-model="formCliente.nome" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold focus:border-glow-400">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Número do WhatsApp</label>
+                    <input type="text" x-model="formCliente.whatsapp" required placeholder="Ex: 11999998888 (Apenas números)" class="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs font-semibold focus:border-glow-400">
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" @click="modalCliente = false" class="flex-1 border border-slate-200 rounded-xl py-2.5 text-xs font-bold text-slate-500">Voltar</button>
+                    <button type="submit" class="flex-1 bg-glow-600 text-white rounded-xl py-2.5 text-xs font-bold">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- LOGICA DO SISTEMA -->
+    <script>
+        function glowApp() {
+            return {
+                aba: 'agenda',
+                dataSelecionada: new Date().toISOString().split('T')[0],
+                offsetSemana: 0,
+                
+                horáriosDisponiveis: [
+                    "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", 
+                    "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", 
+                    "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", 
+                    "19:00", "19:30"
+                ],
+                
+                agendamentos: [],
+                servicos: [],
+                clientes: [],
+                ajustesCaixa: [],
+                diasCalendario: [],
+                
+                feriadosFixos: {
+                    "01-01": "Confraternização Universal",
+                    "04-21": "Tiradentes",
+                    "05-01": "Dia do Trabalhador",
+                    "09-07": "Independência do Brasil",
+                    "10-12": "Nossa Senhora Aparecida",
+                    "11-02": "Finados",
+                    "11-15": "Proclamação da República",
+                    "11-20": "Dia da Consciência Negra",
+                    "25-12": "Natal"
+                },
+                
+                modalAgendamento: false, modalServico: false, modalCliente: false, modalAjusteCaixa: false,
+                formAgendamento: { clienteId: '', servicoId: '', data: '', hora: '' },
+                formServico: { id: null, nome: '', preco: '', tempo: '' },
+                formCliente: { id: null, nome: '', whatsapp: '' },
+                formAjusteCaixa: { tipo: 'entrada', valor: '', descricao: '' },
+
+                initApp() {
+                    this.agendamentos = JSON.parse(localStorage.getItem('glow_agendamentos')) || [];
+                    this.ajustesCaixa = JSON.parse(localStorage.getItem('glow_caixa_ajustes')) || [];
+                    
+                    this.servicos = JSON.parse(localStorage.getItem('glow_servicos')) || [
+                        { id: 101, nome: 'Escova Modeladora', preco: '85.00', tempo: '30' },
+                        { id: 102, nome: 'Aplicação de Unha em Gel', preco: '160.00', tempo: '90' }
+                    ];
+                    
+                    this.clientes = JSON.parse(localStorage.getItem('glow_clientes')) || [
+                        { id: 201, nome: 'Mariana Silva', whatsapp: '11999998888' },
+                        { id: 202, nome: 'Amanda Oliveira', whatsapp: '21988887777' }
+                    ];
+
+                    if(!localStorage.getItem('glow_servicos')) this.persistirDados();
+                    this.gerarCalendarioSemanal();
+                    this.forçarRenderizacaoIcones();
+                },
+
+                mudarAba(novaAba) {
+                    this.aba = novaAba;
+                    this.forçarRenderizacaoIcones();
+                },
+
+                forçarRenderizacaoIcones() {
+                    setTimeout(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); }, 40);
+                },
+
+                persistirDados() {
+                    localStorage.setItem('glow_agendamentos', JSON.stringify(this.agendamentos));
+                    localStorage.setItem('glow_servicos', JSON.stringify(this.servicos));
+                    localStorage.setItem('glow_clientes', JSON.stringify(this.clientes));
+                    localStorage.setItem('glow_caixa_ajustes', JSON.stringify(this.ajustesCaixa));
+                },
+
+                // FUNÇÃO DE ENVIAR LEMBRETE VIA WHATSAPP (LINK DIRETO)
+                enviarLembreteZap(agendamento) {
+                    const cliente = this.clientes.find(c => c.id == agendamento.clienteId);
+                    const servico = this.servicos.find(s => s.id == agendamento.servicoId);
+                    
+                    if (!cliente || !cliente.whatsapp) {
+                        alert("Não foi possível encontrar o telefone da cliente.");
+                        return;
+                    }
+
+                    // Limpa caracteres especiais do número (mantém apenas dígitos)
+                    const telefoneLimpo = cliente.whatsapp.replace(/\D/g, '');
+                    
+                    // Formata a data para a mensagem
+                    const dataFormatada = this.formatarDataBR(agendamento.data);
+
+                    // Cria o texto padrão do lembrete
+                    const textoLembrete = `Olá, ${cliente.nome}! Confirmando seu horário de *${servico.nome}* no dia *${dataFormatada}* às *${agendamento.hora}*. Estamos te esperando! ✨`;
+                    
+                    // Codifica o texto para formato de Link/URL
+                    const textoCodificado = encodeURIComponent(textoLembrete);
+
+                    // Monta o link da API oficial do WhatsApp
+                    const linkWhatsApp = `https://api.whatsapp.com/send?phone=55${telefoneLimpo}&text=${textoCodificado}`;
+
+                    // Abre o aplicativo do WhatsApp diretamente
+                    window.open(linkWhatsApp, '_blank');
+                },
+
+                verificarFeriado(dataStr) {
+                    if(!dataStr) return false;
+                    const partes = dataStr.split('-');
+                    return this.feriadosFixos[`${partes[1]}-${partes[2]}`] || false;
+                },
+
+                calcularFaturamentoServicos() {
+                    return this.agendamentos
+                        .filter(a => a.data === this.dataSelecionada && a.status === 'Finalizado')
+                        .reduce((total, a) => total + parseFloat(this.servicos.find(s => s.id == a.servicoId)?.preco || 0), 0);
+                },
+
+                calcularAjustesManuais() {
+                    return this.ajustesCaixa
+                        .filter(aj => aj.data === this.dataSelecionada)
+                        .reduce((total, aj) => aj.tipo === 'entrada' ? total + aj.valor : total - aj.valor, 0);
+                },
+
+                calcularCaixaTotal() {
+                    const total = this.calcularFaturamentoServicos() + this.calcularAjustesManuais();
+                    return total < 0 ? 0 : total;
+                },
+
+                abrirAjusteCaixaModal() {
+                    this.formAjusteCaixa = { tipo: 'entrada', valor: '', descricao: '' };
+                    this.modalAjusteCaixa = true;
+                    this.forçarRenderizacaoIcones();
+                },
+
+                salvarAjusteCaixa() {
+                    this.ajustesCaixa.push({
+                        id: Date.now(), data: this.dataSelecionada, tipo: this.formAjusteCaixa.tipo,
+                        valor: parseFloat(this.formAjusteCaixa.valor), descricao: this.formAjusteCaixa.descricao
+                    });
+                    this.persistirDados();
+                    this.modalAjusteCaixa = false;
+                },
+
+                obterAgendamentoNoSlot(horaStr) { return this.agendamentos.find(a => a.data === this.dataSelecionada && a.hora === horaStr); },
+
+                gerarCalendarioSemanal() {
+                    const dias = [];
+                    const baseDate = new Date();
+                    baseDate.setDate(baseDate.getDate() + (this.offsetSemana * 7));
+                    const primeiroDiaSemana = new Date(baseDate);
+                    primeiroDiaSemana.setDate(baseDate.getDate() - baseDate.getDay());
+
+                    const siglasDias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+                    for(let i = 0; i < 7; i++) {
+                        const dataItem = new Date(primeiroDiaSemana);
+                        dataItem.setDate(primeiroDiaSemana.getDate() + i);
+                        const ano = dataItem.getFullYear();
+                        const mes = String(dataItem.getMonth() + 1).padStart(2, '0');
+                        const dia = String(dataItem.getDate()).padStart(2, '0');
+
+                        dias.push({
+                            diaSemana: siglasDias[i], numero: dataItem.getDate(), dataStr: `${ano}-${mes}-${dia}`,
+                            mesAnoLabel: dataItem.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+                        });
+                    }
+                    this.diasCalendario = dias;
+                },
+
+                mudarSemana(direcao) { this.offsetSemana += direcao; this.gerarCalendarioSemanal(); this.forçarRenderizacaoIcones(); },
+                obterMesAnoCorrente() { return this.diasCalendario.length > 0 ? this.diasCalendario[3].mesAnoLabel : ""; },
+                obterNomeCliente(id) { return this.clientes.find(c => c.id == id)?.nome || 'Cliente Ocasional'; },
+                obterNomeServico(id) { return this.servicos.find(s => s.id == id)?.nome || 'Não definido'; },
+                formatarDataBR(dataStr) { if(!dataStr) return ''; const p = dataStr.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; },
+
+                mudarStatus(id, proximoStatus) {
+                    const idx = this.agendamentos.findIndex(a => a.id === id);
+                    if(idx !== -1) { this.agendamentos[idx].status = proximoStatus; this.persistirDados(); this.forçarRenderizacaoIcones(); }
+                },
+
+                abrirAgendamentoModal(horaSlot) {
+                    this.formAgendamento = { clienteId: '', servicoId: '', data: this.dataSelecionada, hora: horaSlot };
+                    this.modalAgendamento = true;
+                    this.forçarRenderizacaoIcones();
+                },
+
+                salvarAgendamento() {
+                    this.agendamentos.push({ id: Date.now(), status: 'Agendado', ...this.formAgendamento });
+                    this.persistirDados(); this.modalAgendamento = false; this.forçarRenderizacaoIcones();
+                },
+
+                deletarAgendamento(id) {
+                    if(confirm("Deseja mesmo remover esse agendamento?")) { this.agendamentos = this.agendamentos.filter(a => a.id !== id); this.persistirDados(); this.forçarRenderizacaoIcones(); }
+                },
+
+                abrirServicoModal(servico = null) { this.formServico = servico ? { ...servico } : { id: null, nome: '', preco: '', tempo: '' }; this.modalServico = true; this.forçarRenderizacaoIcones(); },
+                salvarServico() {
+                    if(this.formServico.id) { const idx = this.servicos.findIndex(s => s.id === this.formServico.id); if(idx !== -1) this.servicos[idx] = { ...this.formServico }; } 
+                    else { this.formServico.id = Date.now(); this.servicos.push({ ...this.formServico }); }
+                    this.persistirDados(); this.modalServico = false;
+                },
+                deletarServico(id) { this.servicos = this.servicos.filter(s => s.id !== id); this.persistirDados(); },
+
+                abrirClienteModal(cliente = null) { this.formCliente = cliente ? { ...cliente } : { id: null, nome: '', whatsapp: '' }; this.modalCliente = true; this.forçarRenderizacaoIcones(); },
+                salvarCliente() {
+                    if(this.formCliente.id) { const idx = this.clientes.findIndex(c => c.id === this.formCliente.id); if(idx !== -1) this.clientes[idx] = { ...this.formCliente }; } 
+                    else { this.formCliente.id = Date.now(); this.clientes.push({ ...this.formCliente }); }
+                    this.persistirDados(); this.modalCliente = false;
+                },
+                deletarCliente(id) { this.clientes = this.clientes.filter(c => c.id !== id); this.persistirDados(); }
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+
